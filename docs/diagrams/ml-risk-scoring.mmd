@@ -1,0 +1,47 @@
+flowchart TD
+    Start([User attempts login]) --> CollectContext[Collect session context:<br/>- IP address & geolocation<br/>- Device fingerprint<br/>- User agent<br/>- Time of day<br/>- Failed login attempts]
+    
+    CollectContext --> FetchHistory[Fetch user historical patterns<br/>from risk_contexts table]
+    
+    FetchHistory --> AnalyzeFactors[Analyze 15+ risk factors]
+    
+    subgraph "Risk Factor Analysis"
+        Factor1[IP Geolocation<br/>Weight: 25%]
+        Factor2[Device Fingerprint<br/>Weight: 20%]
+        Factor3[Access Time Pattern<br/>Weight: 15%]
+        Factor4[Failed Login Attempts<br/>Weight: 20%]
+        Factor5[VPN/Proxy Detection<br/>Weight: 10%]
+        Factor6[Behavioral Anomalies<br/>Weight: 10%]
+    end
+    
+    AnalyzeFactors --> Factor1
+    AnalyzeFactors --> Factor2
+    AnalyzeFactors --> Factor3
+    AnalyzeFactors --> Factor4
+    AnalyzeFactors --> Factor5
+    AnalyzeFactors --> Factor6
+    
+    Factor1 --> Calculate[Calculate composite<br/>risk score: 0-100]
+    Factor2 --> Calculate
+    Factor3 --> Calculate
+    Factor4 --> Calculate
+    Factor5 --> Calculate
+    Factor6 --> Calculate
+    
+    Calculate --> CacheScore[Cache score in Redis<br/>TTL: 5 minutes]
+    CacheScore --> DetermineAuth{Determine auth<br/>requirements}
+    
+    DetermineAuth -->|0-30: Low| SingleFactor[Single-factor auth<br/>Password only]
+    DetermineAuth -->|31-60: Medium| TwoFactor[Two-factor auth<br/>FIDO2 or Biometric]
+    DetermineAuth -->|61-100: High| MultiFactor[Multi-factor auth<br/>+ Supervisor approval]
+    
+    SingleFactor --> LogDecision[Log decision to<br/>ml_training_data]
+    TwoFactor --> LogDecision
+    MultiFactor --> LogDecision
+    
+    LogDecision --> UpdateModel[Update ML model<br/>with actual outcome]
+    UpdateModel --> End([Authentication flow<br/>continues])
+    
+    style Calculate fill:#ff6b6b
+    style DetermineAuth fill:#339af0
+    style UpdateModel fill:#51cf66

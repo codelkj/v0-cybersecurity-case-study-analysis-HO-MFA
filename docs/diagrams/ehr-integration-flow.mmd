@@ -1,0 +1,45 @@
+sequenceDiagram
+    participant User
+    participant HO_MFA as HO-MFA System
+    participant EHRConfig as EHR Configuration
+    participant OAuth as OAuth Server
+    participant FHIR as FHIR API
+    participant Audit as Audit Logger
+    
+    Note over User,Audit: Initial Setup (One-time)
+    User->>EHRConfig: Configure EHR integration
+    EHRConfig->>EHRConfig: Store FHIR endpoint
+    EHRConfig->>OAuth: Register OAuth client
+    OAuth-->>EHRConfig: Client ID & Secret
+    
+    Note over User,Audit: Authentication Flow
+    User->>HO_MFA: Login with credentials
+    HO_MFA->>HO_MFA: Authenticate user
+    HO_MFA->>OAuth: Request access token
+    OAuth-->>HO_MFA: Access token (expires 1 hour)
+    HO_MFA->>HO_MFA: Cache token in Redis
+    
+    Note over User,Audit: Patient Data Access
+    User->>HO_MFA: Request patient data
+    HO_MFA->>FHIR: GET /Patient/{id}
+    FHIR-->>HO_MFA: Patient resource (FHIR R4)
+    HO_MFA->>Audit: Log access event
+    Audit->>Audit: Store: user_id, patient_id,<br/>resource_type, timestamp
+    HO_MFA-->>User: Display patient data
+    
+    Note over User,Audit: Clinical Workflow
+    User->>HO_MFA: Update observation
+    HO_MFA->>FHIR: POST /Observation
+    FHIR-->>HO_MFA: Created observation
+    HO_MFA->>Audit: Log modification event
+    HO_MFA-->>User: Confirmation
+    
+    Note over User,Audit: Token Refresh
+    HO_MFA->>HO_MFA: Check token expiry
+    HO_MFA->>OAuth: Refresh token
+    OAuth-->>HO_MFA: New access token
+    HO_MFA->>HO_MFA: Update Redis cache
+    
+    Note over User,Audit: Audit Trail
+    Audit->>Audit: Generate compliance report
+    Audit->>Audit: Link: auth session → EHR access → patient ID

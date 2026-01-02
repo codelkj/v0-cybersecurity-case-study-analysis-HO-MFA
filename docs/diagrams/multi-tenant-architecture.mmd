@@ -1,0 +1,67 @@
+graph TB
+    subgraph "Organization A - Hospital A"
+        UserA1[Physician A1]
+        UserA2[Nurse A2]
+        UserA3[Admin A3]
+        DataA[(Database<br/>org_id = A)]
+    end
+    
+    subgraph "Organization B - Clinic B"
+        UserB1[Physician B1]
+        UserB2[Nurse B2]
+        UserB3[Admin B3]
+        DataB[(Database<br/>org_id = B)]
+    end
+    
+    subgraph "Organization C - Hospital C"
+        UserC1[Physician C1]
+        UserC2[Nurse C2]
+        UserC3[Admin C3]
+        DataC[(Database<br/>org_id = C)]
+    end
+    
+    subgraph "Shared Infrastructure"
+        API[API Layer<br/>Next.js Route Handlers]
+        Auth[Authentication Service<br/>Supabase Auth]
+        RLS[Row-Level Security<br/>PostgreSQL RLS Policies]
+    end
+    
+    subgraph "Single Database"
+        SharedDB[(PostgreSQL Database<br/>All Organizations)]
+    end
+    
+    UserA1 --> API
+    UserA2 --> API
+    UserA3 --> API
+    UserB1 --> API
+    UserB2 --> API
+    UserB3 --> API
+    UserC1 --> API
+    UserC2 --> API
+    UserC3 --> API
+    
+    API --> Auth
+    Auth --> RLS
+    RLS --> SharedDB
+    
+    SharedDB -.->|Filter by org_id = A| DataA
+    SharedDB -.->|Filter by org_id = B| DataB
+    SharedDB -.->|Filter by org_id = C| DataC
+    
+    DataA -.->|Isolated| UserA1
+    DataA -.->|Isolated| UserA2
+    DataA -.->|Isolated| UserA3
+    
+    DataB -.->|Isolated| UserB1
+    DataB -.->|Isolated| UserB2
+    DataB -.->|Isolated| UserB3
+    
+    DataC -.->|Isolated| UserC1
+    DataC -.->|Isolated| UserC2
+    DataC -.->|Isolated| UserC3
+    
+    style RLS fill:#ff6b6b
+    style SharedDB fill:#339af0
+    style DataA fill:#51cf66
+    style DataB fill:#51cf66
+    style DataC fill:#51cf66

@@ -1,0 +1,74 @@
+sequenceDiagram
+    participant User
+    participant Desktop as Desktop Browser
+    participant API as HO-MFA API
+    participant DB as Database
+    participant FCM as Firebase Cloud Messaging
+    participant Mobile as Mobile Device
+    participant MobileApp as Mobile App
+    
+    Note over User,MobileApp: Mobile Device Registration
+    User->>MobileApp: Install and launch app
+    MobileApp->>FCM: Request push token
+    FCM-->>MobileApp: Push token
+    MobileApp->>API: POST /mobile/register
+    API->>DB: Store mobile_session record
+    DB-->>API: Session ID
+    API-->>MobileApp: Registration successful
+    
+    Note over User,MobileApp: Desktop Login with Mobile Approval
+    User->>Desktop: Enter credentials
+    Desktop->>API: POST /auth/login
+    API->>DB: Verify credentials
+    DB-->>API: User found
+    
+    API->>API: Calculate risk score: 45 (Medium)
+    API->>DB: Get active mobile sessions
+    DB-->>API: Mobile session found
+    
+    API->>FCM: Send push notification
+    Note right of API: Payload: {<br/> type: "auth_request",<br/> device: "MacBook Pro",<br/> location: "Boston, MA",<br/> expires_in: 60<br/>}
+    FCM->>Mobile: Deliver push notification
+    Mobile->>MobileApp: Wake app
+    MobileApp->>User: Display auth request
+    
+    alt User Approves
+        User->>MobileApp: Tap "Approve"
+        MobileApp->>API: POST /auth/approve
+        API->>DB: Validate request ID
+        DB-->>API: Valid, not expired
+        API->>DB: Create authenticated session
+        API->>DB: Log audit event
+        API-->>Desktop: Session token
+        Desktop-->>User: Access granted
+        API-->>MobileApp: Approval recorded
+        MobileApp-->>User: Success message
+    else User Denies
+        User->>MobileApp: Tap "Deny"
+        MobileApp->>API: POST /auth/deny
+        API->>DB: Log denial event
+        API-->>Desktop: Authentication denied
+        Desktop-->>User: Access denied
+        API-->>MobileApp: Denial recorded
+    else Timeout (60 seconds)
+        API->>API: Request expired
+        API->>DB: Log timeout event
+        API-->>Desktop: Authentication timeout
+        Desktop-->>User: Please try again
+    end
+    
+    Note over User,MobileApp: Biometric Enhancement
+    User->>MobileApp: Enable biometric
+    MobileApp->>Mobile: Request biometric enrollment
+    Mobile-->>MobileApp: Face ID / Touch ID enrolled
+    MobileApp->>API: Update mobile session
+    API->>DB: Set biometric_enabled = true
+    
+    Note over User,MobileApp: Future Auth with Biometric
+    API->>FCM: Send auth request
+    FCM->>MobileApp: Notification received
+    MobileApp->>User: Request biometric
+    User->>Mobile: Face ID / Touch ID
+    Mobile-->>MobileApp: Biometric verified
+    MobileApp->>API: Approve (biometric-backed)
+    API-->>Desktop: Access granted
